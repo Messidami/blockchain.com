@@ -3,8 +3,19 @@ const SUPABASE_URL = 'https://mcpldfcdfkfxmlrcndsq.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_SN1tATj8mKdNFv__RsRtUA_4cPSzpz4';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// ---------- COINGECKO LIVE MARKET FEED CONFIGURATION ----------
+const COINGECKO_DEMO_KEY = 'CG-xtJRTmTE2rVK5UyzAfRNdf5E'; // Optional: Paste your CoinGecko Demo API key here if you generated one
+const COINGECKO_IDS = {
+  BTC: 'bitcoin',
+  ETH: 'ethereum',
+  BNB: 'binancecoin',
+  USDT: 'tether',
+  SOL: 'solana'
+};
+
 let assets = [];
 let currentUser = null;
+let priceFeedInterval = null;
 
 // Check if user is already logged in on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -30,6 +41,57 @@ function getCryptoIcon(sym) {
 function switchView(viewId) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById(viewId).classList.add('active');
+}
+
+// ---------- LIVE MARKET FEED (COINGECKO) ----------
+async function fetchLiveCryptoPrices() {
+  if (!assets || assets.length === 0) return;
+
+  const ids = assets
+    .map(a => COINGECKO_IDS[a.sym.toUpperCase()])
+    .filter(Boolean)
+    .join(',');
+
+  if (!ids) return;
+
+  const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
+  const headers = { 'accept': 'application/json' };
+  if (COINGECKO_DEMO_KEY) {
+    headers['x-cg-demo-api-key'] = COINGECKO_DEMO_KEY;
+  }
+
+  try {
+    const res = await fetch(url, { headers });
+    if (!res.ok) return;
+
+    const liveData = await res.json();
+
+    assets = assets.map(asset => {
+      const cgId = COINGECKO_IDS[asset.sym.toUpperCase()];
+      const coinInfo = liveData[cgId];
+
+      if (cgId && coinInfo) {
+        return {
+          ...asset,
+          price: coinInfo.usd !== undefined ? coinInfo.usd : asset.price,
+          pct: coinInfo.usd_24h_change !== null && coinInfo.usd_24h_change !== undefined
+            ? Number(coinInfo.usd_24h_change.toFixed(2))
+            : asset.pct
+        };
+      }
+      return asset;
+    });
+
+    renderClientDashboard();
+  } catch (err) {
+    console.warn('Live price feed unavailable, displaying stored prices:', err);
+  }
+}
+
+function startLivePriceFeed() {
+  if (priceFeedInterval) clearInterval(priceFeedInterval);
+  fetchLiveCryptoPrices();
+  priceFeedInterval = setInterval(fetchLiveCryptoPrices, 45000);
 }
 
 // ---------- AUTHENTICATION (SUPABASE SIGN UP / SIGN IN) ----------
@@ -89,7 +151,6 @@ async function enterDashboard() {
   const { data, error } = await sb.from('user_portfolios').select('*').eq('user_id', currentUser.id);
   if (data && data.length > 0) {
     assets = data;
-    // Use the saved display_name from Supabase if available
     const profileName = data[0].display_name || currentUser.email.split('@')[0];
     const formattedName = profileName.charAt(0).toUpperCase() + profileName.slice(1);
     
@@ -104,9 +165,11 @@ async function enterDashboard() {
   
   document.getElementById('wallet-addr').textContent = '0x' + currentUser.id.slice(0, 6) + '...' + currentUser.id.slice(-4);
   renderClientDashboard();
+  startLivePriceFeed();
 }
 
 async function logout() {
+  if (priceFeedInterval) clearInterval(priceFeedInterval);
   await sb.auth.signOut();
   currentUser = null;
   switchView('view-auth');
@@ -119,12 +182,15 @@ function fmtUSD(n) {
 
 function renderClientDashboard() {
   let totalUSD = 0;
+  let weightedChange = 0;
   const list = document.getElementById('asset-list');
   if (!list) return;
 
   list.innerHTML = assets.map(a => {
     const usdVal = Number(a.bal) * Number(a.price);
     totalUSD += usdVal;
+    weightedChange += usdVal * Number(a.pct || 0);
+
     return `
       <div onclick="openTransferModal()" class="flex items-center justify-between px-6 py-4 hover:bg-[var(--surface-2)]/50 transition-colors cursor-pointer">
         <div class="flex items-center gap-3.5">
@@ -150,6 +216,14 @@ function renderClientDashboard() {
   }).join('');
 
   document.getElementById('total-balance').textContent = fmtUSD(totalUSD);
+
+  const totalPctBadge = document.querySelector('#view-dashboard .card span.up, #view-dashboard .card span.down');
+  if (totalPctBadge && totalUSD > 0) {
+    const avgPct = (weightedChange / totalUSD).toFixed(2);
+    const isUp = Number(avgPct) >= 0;
+    totalPctBadge.className = `${isUp ? 'up bg-[#00C875]/10' : 'down bg-[#F24957]/10'} text-xs font-semibold px-2 py-0.5 rounded-md`;
+    totalPctBadge.textContent = `${isUp ? '▲ +' : '▼ '}${avgPct}% (24h)`;
+  }
 }
 
 // ---------- TRUST WALLET STYLE TRANSFER / WITHDRAWAL MODAL LOGIC ----------
