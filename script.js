@@ -430,3 +430,6 @@ function sendChatMessage(e) {
   }, 700);
   return false;
 }
+
+
+
