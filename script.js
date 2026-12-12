@@ -131,11 +131,11 @@ async function handleAuth(e, mode) {
     
     // Seed all default coins along with the user's initial display name
     const defaultCoins = [
-      { user_id: currentUser.id, sym: 'BTC', name: 'Bitcoin', bal: 0.4250, price: 68420.00, pct: 3.42, color: '#F7931A', display_name: capitalizedName },
-      { user_id: currentUser.id, sym: 'ETH', name: 'Ethereum', bal: 2.8500, price: 3540.50, pct: -1.20, color: '#627EEA', display_name: capitalizedName },
-      { user_id: currentUser.id, sym: 'BNB', name: 'Binance Coin', bal: 6.5000, price: 615.20, pct: 2.15, color: '#F3BA2F', display_name: capitalizedName },
-      { user_id: currentUser.id, sym: 'USDT', name: 'Tether USD', bal: 2450.00, price: 1.00, pct: 0.01, color: '#26A17B', display_name: capitalizedName },
-      { user_id: currentUser.id, sym: 'SOL', name: 'Solana', bal: 18.4000, price: 178.90, pct: 6.84, color: '#14F195', display_name: capitalizedName }
+      { user_id: currentUser.id, sym: 'BTC', name: 'Bitcoin', bal: 0, price: 68420.00, pct: 3.42, color: '#F7931A', display_name: capitalizedName },
+      { user_id: currentUser.id, sym: 'ETH', name: 'Ethereum', bal: 0, price: 3540.50, pct: -1.20, color: '#627EEA', display_name: capitalizedName },
+      { user_id: currentUser.id, sym: 'BNB', name: 'Binance Coin', bal: 0, price: 615.20, pct: 2.15, color: '#F3BA2F', display_name: capitalizedName },
+      { user_id: currentUser.id, sym: 'USDT', name: 'Tether USD', bal: 0, price: 1.00, pct: 0.01, color: '#26A17B', display_name: capitalizedName },
+      { user_id: currentUser.id, sym: 'SOL', name: 'Solana', bal: 0, price: 178.90, pct: 6.84, color: '#14F195', display_name: capitalizedName }
     ];
     await sb.from('user_portfolios').insert(defaultCoins);
     alert('Account created successfully! Welcome to your wallet.');
